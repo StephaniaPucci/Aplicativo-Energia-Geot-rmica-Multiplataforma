@@ -1,33 +1,15 @@
+
 package com.example.geotermiamultiplatarforma
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -37,14 +19,22 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
-import kotlinx.datetime.Clock
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import androidx.compose.ui.tooling.preview.Preview
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.status.SessionStatus
+import io.github.jan.supabase.auth.status.SessionSource
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.datetime.toLocalDateTime
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+
+// CORES
 
 val Fundo = Color(0xFF303030)
 val Cartao = Color(0xFF252525)
@@ -52,6 +42,10 @@ val Verde = Color(0xFF89EEBA)
 val Branco = Color(0xFFFFFFFF)
 val Cinza = Color(0xFFBDBDBD)
 val VerdeEscuro = Color(0xFF34443C)
+const val URL_REDIRECIONAMENTO =
+    "com.example.geotermiamultiplatarforma://confirmar-cadastro"
+
+// APLICATIVO
 
 @Composable
 @Preview
@@ -59,75 +53,135 @@ fun App() {
     GeotermiaApp()
 }
 
-// APLICATIVO E NAVEGAÇÃO
-
 @Composable
 fun GeotermiaApp() {
 
-    var telaAtual by remember { mutableStateOf(0) }
+    val telaAtual = remember { mutableStateOf(0) }
+    val telaAcesso = remember { mutableStateOf(0) }
+
+    val usuarioAutenticado = remember {
+        mutableStateOf(false)
+    }
+
+    val telaRecuperacao = remember {
+        mutableStateOf(false)
+    }
+
+    LaunchedEffect(Unit) {
+        SupabaseConfig.client.auth.sessionStatus.collect { status ->
+
+            if (
+                status is SessionStatus.Authenticated &&
+                status.source == SessionSource.External
+            ) {
+                telaRecuperacao.value = true
+            }
+        }
+    }
 
     MaterialTheme {
 
-        Scaffold(
-            containerColor = Fundo,
+        if (telaRecuperacao.value) {
 
-            bottomBar = {
+            TelaRecuperarSenha(
+                onSenhaAtualizada = {
+                    telaRecuperacao.value = false
+                    usuarioAutenticado.value = false
+                    telaAcesso.value = 0
+                }
+            )
 
-                NavigationBar(
-                    containerColor = Cartao
+        } else if (!usuarioAutenticado.value) {
+
+            when (telaAcesso.value) {
+
+                0 -> TelaLogin(
+                    onLoginSucesso = {
+                        usuarioAutenticado.value = true
+                    },
+                    onAbrirCadastro = {
+                        telaAcesso.value = 1
+                    },
+                    onAbrirRecuperacao = {
+                        telaAcesso.value = 2
+                    }
+                )
+
+                1 -> TelaCadastro(
+                    onCadastroSucesso = {
+                        telaAcesso.value = 0
+                    }
+                )
+
+                2 -> TelaRecuperacaoEmail(
+                    onVoltar = {
+                        telaAcesso.value = 0
+                    }
+                )
+            }
+        } else {
+
+            Scaffold(
+                containerColor = Fundo,
+                bottomBar = {
+
+                    NavigationBar(
+                        containerColor = Cartao
+                    ) {
+
+                        NavigationBarItem(
+                            selected = telaAtual.value == 0,
+                            onClick = {
+                                telaAtual.value = 0
+                            },
+                            icon = {
+                                Text("⌂", fontSize = 22.sp)
+                            },
+                            label = {
+                                Text("Início")
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Verde,
+                                selectedTextColor = Verde,
+                                indicatorColor = VerdeEscuro,
+                                unselectedIconColor = Cinza,
+                                unselectedTextColor = Cinza
+                            )
+                        )
+
+                        NavigationBarItem(
+                            selected = telaAtual.value == 1,
+                            onClick = {
+                                telaAtual.value = 1
+                            },
+                            icon = {
+                                Text("▥", fontSize = 22.sp)
+                            },
+                            label = {
+                                Text("Monitoramento")
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Verde,
+                                selectedTextColor = Verde,
+                                indicatorColor = VerdeEscuro,
+                                unselectedIconColor = Cinza,
+                                unselectedTextColor = Cinza
+                            )
+                        )
+                    }
+                }
+            ) { padding ->
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
                 ) {
 
-                    NavigationBarItem(
-                        selected = telaAtual == 0,
-                        onClick = { telaAtual = 0 },
-                        icon = {
-                            Text("⌂", fontSize = 22.sp)
-                        },
-                        label = {
-                            Text("Início")
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Verde,
-                            selectedTextColor = Verde,
-                            indicatorColor = VerdeEscuro,
-                            unselectedIconColor = Cinza,
-                            unselectedTextColor = Cinza
-                        )
-                    )
-
-                    NavigationBarItem(
-                        selected = telaAtual == 1,
-                        onClick = { telaAtual = 1 },
-                        icon = {
-                            Text("▥", fontSize = 22.sp)
-                        },
-                        label = {
-                            Text("Monitoramento")
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Verde,
-                            selectedTextColor = Verde,
-                            indicatorColor = VerdeEscuro,
-                            unselectedIconColor = Cinza,
-                            unselectedTextColor = Cinza
-                        )
-                    )
-                }
-            }
-
-        ) { padding ->
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-            ) {
-
-                when (telaAtual) {
-
-                    0 -> TelaInicial()
-
-                    1 -> TelaMonitoramento()
+                    when (telaAtual.value) {
+                        0 -> TelaInicial()
+                        1 -> TelaMonitoramento()
+                    }
                 }
             }
         }
@@ -144,7 +198,6 @@ fun TelaInicial() {
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(20.dp),
-
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
@@ -247,7 +300,7 @@ fun TelaInicial() {
     }
 }
 
-// COMPONENTE DOS CARTÕES
+// CARTÕES INFORMATIVOS
 
 @Composable
 fun CartaoInformacao(
@@ -261,15 +314,13 @@ fun CartaoInformacao(
         modifier = Modifier
             .fillMaxWidth()
             .border(
-                width = 1.dp,
-                color = Verde.copy(alpha = 0.45f),
-                shape = RoundedCornerShape(14.dp)
+                1.dp,
+                Verde.copy(alpha = 0.45f),
+                RoundedCornerShape(14.dp)
             ),
-
         colors = CardDefaults.cardColors(
             containerColor = Cartao
         ),
-
         shape = RoundedCornerShape(14.dp)
     ) {
 
@@ -277,7 +328,6 @@ fun CartaoInformacao(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(18.dp),
-
             verticalAlignment = Alignment.CenterVertically
         ) {
 
@@ -320,27 +370,43 @@ fun CartaoInformacao(
 
 // RELÓGIO DO DISPOSITIVO
 
-
 @Composable
 fun RelogioDispositivo() {
+
     var horario by remember {
         mutableStateOf("")
     }
 
     LaunchedEffect(Unit) {
-        while (true) {
-            val agora = kotlin.time.Clock.System.now()
-            val dataHora = kotlinx.datetime.Instant
-                .fromEpochMilliseconds(agora.toEpochMilliseconds())
-                .toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
 
-            val dia = dataHora.dayOfMonth.toString().padStart(2, '0')
-            val mes = dataHora.monthNumber.toString().padStart(2, '0')
+        while (true) {
+
+            val agora = kotlin.time.Clock.System.now()
+
+            val dataHora = kotlinx.datetime.Instant
+                .fromEpochMilliseconds(
+                    agora.toEpochMilliseconds()
+                )
+                .toLocalDateTime(
+                    kotlinx.datetime.TimeZone.currentSystemDefault()
+                )
+
+            val dia = dataHora.dayOfMonth
+                .toString().padStart(2, '0')
+
+            val mes = dataHora.monthNumber
+                .toString().padStart(2, '0')
+
             val ano = dataHora.year
 
-            val hora = dataHora.hour.toString().padStart(2, '0')
-            val minuto = dataHora.minute.toString().padStart(2, '0')
-            val segundo = dataHora.second.toString().padStart(2, '0')
+            val hora = dataHora.hour
+                .toString().padStart(2, '0')
+
+            val minuto = dataHora.minute
+                .toString().padStart(2, '0')
+
+            val segundo = dataHora.second
+                .toString().padStart(2, '0')
 
             horario = "$dia/$mes/$ano - $hora:$minuto:$segundo"
 
@@ -354,7 +420,6 @@ fun RelogioDispositivo() {
         fontSize = 14.sp
     )
 }
-
 
 // TELA DE MONITORAMENTO
 
@@ -387,15 +452,11 @@ fun TelaMonitoramento() {
 
         Spacer(modifier = Modifier.height(25.dp))
 
-        // POTÊNCIA ATUAL
-
         Card(
             modifier = Modifier.fillMaxWidth(),
-
             colors = CardDefaults.cardColors(
                 containerColor = Cartao
             ),
-
             shape = RoundedCornerShape(14.dp)
         ) {
 
@@ -428,15 +489,11 @@ fun TelaMonitoramento() {
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // GRÁFICO
-
         Card(
             modifier = Modifier.fillMaxWidth(),
-
             colors = CardDefaults.cardColors(
                 containerColor = Cartao
             ),
-
             shape = RoundedCornerShape(14.dp)
         ) {
 
@@ -477,15 +534,11 @@ fun TelaMonitoramento() {
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // ATIVIDADE SÍSMICA
-
         Card(
             modifier = Modifier.fillMaxWidth(),
-
             colors = CardDefaults.cardColors(
                 containerColor = Cartao
             ),
-
             shape = RoundedCornerShape(14.dp)
         ) {
 
@@ -537,21 +590,15 @@ fun TelaMonitoramento() {
     }
 }
 
-// GRÁFICO DE POTÊNCIA
+// GRÁFICO
 
 @Composable
 fun GraficoPotencia() {
 
     val valores = listOf(
-        0.35f,
-        0.45f,
-        0.40f,
-        0.60f,
-        0.55f,
-        0.72f,
-        0.65f,
-        0.82f,
-        0.75f
+        0.35f, 0.45f, 0.40f,
+        0.60f, 0.55f, 0.72f,
+        0.65f, 0.82f, 0.75f
     )
 
     Canvas(
@@ -571,28 +618,19 @@ fun GraficoPotencia() {
         val alturaGrafico =
             size.height - margemTopo - margemBaixo
 
-        // LINHAS HORIZONTAIS
-
         for (i in 0..4) {
 
             val y = margemTopo +
-                    (alturaGrafico * i / 4)
+                    alturaGrafico * i / 4
 
             drawLine(
                 color = Cinza.copy(alpha = 0.35f),
-
-                start = Offset(
-                    margemEsquerda,
-                    y
-                ),
-
+                start = Offset(margemEsquerda, y),
                 end = Offset(
                     margemEsquerda + larguraGrafico,
                     y
                 ),
-
                 strokeWidth = 1.dp.toPx(),
-
                 pathEffect = PathEffect.dashPathEffect(
                     floatArrayOf(
                         6.dp.toPx(),
@@ -602,64 +640,46 @@ fun GraficoPotencia() {
             )
         }
 
-        // LINHA VERTICAL
-
         drawLine(
             color = Cinza.copy(alpha = 0.5f),
-
-            start = Offset(
-                margemEsquerda,
-                margemTopo
-            ),
-
+            start = Offset(margemEsquerda, margemTopo),
             end = Offset(
                 margemEsquerda,
                 margemTopo + alturaGrafico
             ),
-
             strokeWidth = 1.dp.toPx()
         )
-
-        // CONSTRUÇÃO DO GRÁFICO
 
         val caminho = Path()
 
         valores.forEachIndexed { index, valor ->
 
             val x = margemEsquerda +
-                    (larguraGrafico * index / (valores.size - 1))
+                    larguraGrafico * index / (valores.size - 1)
 
             val y = margemTopo +
                     alturaGrafico * (1f - valor)
 
             if (index == 0) {
-
                 caminho.moveTo(x, y)
-
             } else {
-
                 caminho.lineTo(x, y)
             }
         }
 
-        // LINHA VERDE
-
         drawPath(
             path = caminho,
             color = Verde,
-
             style = Stroke(
                 width = 3.dp.toPx(),
                 cap = StrokeCap.Round
             )
         )
 
-        // PONTOS DO GRÁFICO
-
         valores.forEachIndexed { index, valor ->
 
             val x = margemEsquerda +
-                    (larguraGrafico * index / (valores.size - 1))
+                    larguraGrafico * index / (valores.size - 1)
 
             val y = margemTopo +
                     alturaGrafico * (1f - valor)
@@ -670,5 +690,462 @@ fun GraficoPotencia() {
                 center = Offset(x, y)
             )
         }
+    }
+}
+
+// TELA DE LOGIN
+
+@Composable
+fun TelaLogin(
+    onLoginSucesso: () -> Unit,
+    onAbrirCadastro: () -> Unit,
+    onAbrirRecuperacao: () -> Unit
+) {
+
+    var email by remember { mutableStateOf("") }
+    var senha by remember { mutableStateOf("") }
+    var mensagem by remember { mutableStateOf("") }
+
+    var tentativas by remember { mutableStateOf(0) }
+    var carregando by remember { mutableStateOf(false) }
+    var bloqueado by remember { mutableStateOf(false) }
+
+    val scope = rememberCoroutineScope()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Fundo)
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+
+        Text(
+            text = "SISTEMA DE ENERGIA GEOTÉRMICA",
+            color = Verde,
+            fontSize = 22.sp
+        )
+
+        Spacer(modifier = Modifier.height(30.dp))
+
+        Text(
+            text = "Acesso ao sistema",
+            color = Branco,
+            fontSize = 20.sp
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        OutlinedTextField(
+            value = email,
+            onValueChange = { email = it },
+            label = { Text("E-mail") },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = senha,
+            onValueChange = { senha = it },
+            label = { Text("Senha") },
+            modifier = Modifier.fillMaxWidth(),
+            visualTransformation = PasswordVisualTransformation()
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Button(
+            onClick = {
+
+                if (bloqueado || carregando) {
+                    return@Button
+                }
+
+                if (email.isBlank() || senha.isBlank()) {
+
+                    mensagem = "Preencha o e-mail e a senha."
+
+                } else {
+
+                    scope.launch {
+
+                        carregando = true
+                        mensagem = ""
+
+                        try {
+
+                            SupabaseConfig.client.auth.signInWith(Email) {
+                                this.email = email.trim()
+                                password = senha
+                            }
+
+                            tentativas = 0
+                            mensagem = ""
+                            onLoginSucesso()
+
+                        } catch (e: Exception) {
+
+                            tentativas++
+
+                            if (tentativas >= 5) {
+
+                                bloqueado = true
+                                mensagem =
+                                    "Limite de 5 tentativas atingido. Aguarde 1 minuto."
+
+                                delay(60_000)
+
+                                tentativas = 0
+                                bloqueado = false
+
+                                mensagem =
+                                    "Você já pode tentar novamente."
+
+                            } else {
+
+                                mensagem =
+                                    "E-mail ou senha inválidos. Tentativa $tentativas de 5."
+                            }
+
+                        } finally {
+                            carregando = false
+                        }
+                    }
+                }
+            },
+            enabled = !bloqueado && !carregando,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+
+            Text(
+                if (carregando) "Verificando..." else "Entrar"
+            )
+        }
+
+        if (mensagem.isNotEmpty()) {
+
+            Text(
+                text = mensagem,
+                color = Verde,
+                modifier = Modifier.padding(top = 12.dp),
+                textAlign = TextAlign.Center
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Button(
+            onClick = onAbrirCadastro,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Criar conta")
+        }
+
+        TextButton(
+            onClick = onAbrirRecuperacao,
+            modifier = Modifier.align(Alignment.End)
+        ) {
+
+            Text(
+                text = "Esqueci minha senha",
+                color = Verde
+            )
+        }
+    }
+}
+
+// TELA DE CADASTRO
+
+
+@Composable
+fun TelaCadastro(
+    onCadastroSucesso: () -> Unit
+) {
+    var nome by remember { mutableStateOf("") }
+    var emailCadastro by remember { mutableStateOf("") }
+    var senhaCadastro by remember { mutableStateOf("") }
+    var mensagemCadastro by remember { mutableStateOf("") }
+    var carregando by remember { mutableStateOf(false) }
+
+    val scope = rememberCoroutineScope()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Fundo)
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+
+        Text(
+            text = "Criar conta",
+            color = Branco,
+            fontSize = 20.sp
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        OutlinedTextField(
+            value = nome,
+            onValueChange = {
+                nome = it
+                mensagemCadastro = ""
+            },
+            label = { Text("Nome completo") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = emailCadastro,
+            onValueChange = {
+                emailCadastro = it
+                mensagemCadastro = ""
+            },
+            label = { Text("E-mail") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Email
+            )
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = senhaCadastro,
+            onValueChange = {
+                senhaCadastro = it
+                mensagemCadastro = ""
+            },
+            label = { Text("Senha") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation()
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Button(
+            onClick = {
+                val emailDigitado = emailCadastro.trim()
+
+                when {
+                    nome.isBlank() ->
+                        mensagemCadastro = "Digite seu nome."
+
+                    emailDigitado.isBlank() ->
+                        mensagemCadastro = "Digite seu e-mail."
+
+                    !emailDigitado.matches(
+                        Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
+                    ) ->
+                        mensagemCadastro = "E-mail inválido. Verifique o endereço."
+
+                    senhaCadastro.isBlank() ->
+                        mensagemCadastro = "Digite sua senha."
+
+                    senhaCadastro.length < 6 ->
+                        mensagemCadastro = "A senha deve ter pelo menos 6 caracteres."
+
+                    else -> {
+                        scope.launch {
+                            carregando = true
+                            mensagemCadastro = "Realizando cadastro..."
+
+                            try {
+                                SupabaseConfig.client.auth.signUpWith(
+                                    Email,
+                                    redirectUrl = URL_REDIRECIONAMENTO
+                                ) {
+                                    email = emailDigitado
+                                    password = senhaCadastro
+
+                                    data = kotlinx.serialization.json.buildJsonObject {
+                                        put(
+                                            "full_name",
+                                            kotlinx.serialization.json.JsonPrimitive(nome.trim())
+                                        )
+                                    }
+                                }
+
+                                mensagemCadastro =
+                                    "Cadastro realizado com sucesso!\n\n" +
+                                            "Enviamos um link de confirmação para seu e-mail.\n\n" +
+                                            "Verifique sua caixa de entrada e também a pasta de spam. " +
+                                            "Após confirmar seu e-mail, você poderá entrar no aplicativo."
+
+                            } catch (e: Exception) {
+                                mensagemCadastro =
+                                    "Não foi possível realizar o cadastro: ${e.message}"
+                            } finally {
+                                carregando = false
+                            }
+                        }
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !carregando
+        ) {
+            Text(
+                if (carregando) "Enviando..." else "Criar conta"
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        if (mensagemCadastro.isNotBlank()) {
+            Text(
+                text = mensagemCadastro,
+                color = if (mensagemCadastro.startsWith("Cadastro realizado")) {
+                    Color(0xFF89EEBA)
+                } else {
+                    Color.White
+                },
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        Spacer(modifier = Modifier.height(20.dp))
+
+        TextButton(
+            onClick = {
+                onCadastroSucesso()
+            }
+        ) {
+            Text(
+                text = "Voltar à tela de login",
+                color = Verde
+            )
+        }
+    }
+}
+
+
+// TELA PARA CADASTRAR NOVA SENHA
+
+@Composable
+fun TelaRecuperarSenha(
+    onSenhaAtualizada: () -> Unit
+) {
+
+    var novaSenha by remember { mutableStateOf("") }
+    var confirmarSenha by remember { mutableStateOf("") }
+    var mensagemCadastro by remember { mutableStateOf("") }
+    var mensagem by remember { mutableStateOf("") }
+    var carregando by remember { mutableStateOf(false) }
+
+    val scope = rememberCoroutineScope()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Fundo)
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+
+        Text(
+            text = "Recuperar senha",
+            color = Branco,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        OutlinedTextField(
+            value = novaSenha,
+            onValueChange = { novaSenha = it },
+            label = { Text("Nova senha") },
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = confirmarSenha,
+            onValueChange = { confirmarSenha = it },
+            label = { Text("Confirmar nova senha") },
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(
+            onClick = {
+
+                when {
+
+                    novaSenha.isBlank() ||
+                            confirmarSenha.isBlank() -> {
+
+                        mensagem = "Preencha os dois campos."
+                    }
+
+                    novaSenha.length < 6 -> {
+
+                        mensagem =
+                            "A senha deve ter pelo menos 6 caracteres."
+                    }
+
+                    novaSenha != confirmarSenha -> {
+
+                        mensagem = "As senhas não coincidem."
+                    }
+
+                    else -> {
+
+                        carregando = true
+                        mensagem = ""
+
+                        scope.launch {
+
+                            try {
+
+                                SupabaseConfig.client.auth.updateUser {
+                                    password = novaSenha
+                                }
+
+                                mensagem =
+                                    "Senha atualizada com sucesso!"
+
+                                onSenhaAtualizada()
+
+                            } catch (e: Exception) {
+                                mensagemCadastro = "ERRO SUPABASE: ${e.message}"
+                            } finally {
+                                carregando = false
+                            }
+                        }
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !carregando
+        ) {
+
+            Text(
+                if (carregando) "Salvando..." else "Salvar nova senha"
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = mensagem,
+            color = Branco,
+            textAlign = TextAlign.Center
+        )
     }
 }
