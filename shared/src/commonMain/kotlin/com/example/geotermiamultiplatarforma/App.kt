@@ -34,6 +34,9 @@ import kotlinx.datetime.toLocalDateTime
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 
+const val URL_REDIRECIONAMENTO =
+    "com.example.geotermiamultiplatarforma://recuperar-senha"
+
 // CORES
 
 val Fundo = Color(0xFF303030)
