@@ -42,8 +42,6 @@ val Verde = Color(0xFF89EEBA)
 val Branco = Color(0xFFFFFFFF)
 val Cinza = Color(0xFFBDBDBD)
 val VerdeEscuro = Color(0xFF34443C)
-const val URL_REDIRECIONAMENTO =
-    "com.example.geotermiamultiplatarforma://confirmar-cadastro"
 
 // APLICATIVO
 
@@ -959,10 +957,7 @@ fun TelaCadastro(
                             mensagemCadastro = "Realizando cadastro..."
 
                             try {
-                                SupabaseConfig.client.auth.signUpWith(
-                                    Email,
-                                    redirectUrl = URL_REDIRECIONAMENTO
-                                ) {
+                                SupabaseConfig.client.auth.signUpWith(Email) {
                                     email = emailDigitado
                                     password = senhaCadastro
 
