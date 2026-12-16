@@ -120,6 +120,8 @@ fun GeotermiaApp() {
                 )
             }
         } else {
+            val scope = rememberCoroutineScope()
+            var saindo by remember { mutableStateOf(false) }
 
             Scaffold(
                 containerColor = Fundo,
@@ -128,7 +130,7 @@ fun GeotermiaApp() {
                     NavigationBar(
                         containerColor = Cartao
                     ) {
-
+                        // INÍCIO
                         NavigationBarItem(
                             selected = telaAtual.value == 0,
                             onClick = {
@@ -149,6 +151,7 @@ fun GeotermiaApp() {
                             )
                         )
 
+                        // MONITORAMENTO
                         NavigationBarItem(
                             selected = telaAtual.value == 1,
                             onClick = {
@@ -159,6 +162,40 @@ fun GeotermiaApp() {
                             },
                             label = {
                                 Text("Monitoramento")
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Verde,
+                                selectedTextColor = Verde,
+                                indicatorColor = VerdeEscuro,
+                                unselectedIconColor = Cinza,
+                                unselectedTextColor = Cinza
+                            )
+                        )
+
+                        // SAIR
+                        NavigationBarItem(
+                            selected = false,
+                            onClick = {
+                                scope.launch {
+                                    try {
+                                        SupabaseConfig.client.auth.signOut()
+                                        usuarioAutenticado.value = false
+                                        telaAtual.value = 0
+                                        telaAcesso.value = 0
+                                    } catch (e: Exception) {
+                                        println("Erro ao sair: ${e.message}")
+                                    }
+                                }
+                            },
+                            icon = {
+                                Box(
+                                    modifier = Modifier.size(24.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("→", fontSize = 22.sp, fontWeight = FontWeight.Normal)                                }
+                            },
+                            label = {
+                                Text("Sair")
                             },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = Verde,
@@ -860,6 +897,7 @@ fun TelaLogin(
 
 
 @Composable
+
 fun TelaCadastro(
     onCadastroSucesso: () -> Unit
 ) {
@@ -867,6 +905,7 @@ fun TelaCadastro(
     var emailCadastro by remember { mutableStateOf("") }
     var senhaCadastro by remember { mutableStateOf("") }
     var mensagemCadastro by remember { mutableStateOf("") }
+    var cadastroConcluido by remember { mutableStateOf(false) }
     var carregando by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
@@ -893,6 +932,7 @@ fun TelaCadastro(
             onValueChange = {
                 nome = it
                 mensagemCadastro = ""
+                cadastroConcluido = false
             },
             label = { Text("Nome completo") },
             modifier = Modifier.fillMaxWidth(),
@@ -906,6 +946,7 @@ fun TelaCadastro(
             onValueChange = {
                 emailCadastro = it
                 mensagemCadastro = ""
+                cadastroConcluido = false
             },
             label = { Text("E-mail") },
             modifier = Modifier.fillMaxWidth(),
@@ -922,6 +963,7 @@ fun TelaCadastro(
             onValueChange = {
                 senhaCadastro = it
                 mensagemCadastro = ""
+                cadastroConcluido = false
             },
             label = { Text("Senha") },
             modifier = Modifier.fillMaxWidth(),
@@ -956,10 +998,11 @@ fun TelaCadastro(
                     else -> {
                         scope.launch {
                             carregando = true
+                            cadastroConcluido = false
                             mensagemCadastro = "Realizando cadastro..."
 
                             try {
-                                SupabaseConfig.client.auth.signUpWith(
+                                val resultado = SupabaseConfig.client.auth.signUpWith(
                                     Email,
                                     redirectUrl = URL_REDIRECIONAMENTO
                                 ) {
@@ -969,20 +1012,27 @@ fun TelaCadastro(
                                     data = kotlinx.serialization.json.buildJsonObject {
                                         put(
                                             "full_name",
-                                            kotlinx.serialization.json.JsonPrimitive(nome.trim())
+                                            kotlinx.serialization.json.JsonPrimitive(
+                                                nome.trim()
+                                            )
                                         )
                                     }
                                 }
 
-                                mensagemCadastro =
-                                    "Cadastro realizado com sucesso!\n\n" +
-                                            "Enviamos um link de confirmação para seu e-mail.\n\n" +
-                                            "Verifique sua caixa de entrada e também a pasta de spam. " +
-                                            "Após confirmar seu e-mail, você poderá entrar no aplicativo."
+                                val sessao = SupabaseConfig.client.auth.currentSessionOrNull()
+
+                                if (sessao != null) {
+                                    cadastroConcluido = true
+                                    mensagemCadastro =
+                                        "Cadastro realizado com sucesso!\n\nVocê já pode entrar na sua conta."
+                                } else {
+                                    mensagemCadastro =
+                                        "O cadastro foi enviado, mas não foi possível confirmar a sessão. Tente entrar novamente."
+                                }
 
                             } catch (e: Exception) {
                                 mensagemCadastro =
-                                    "Não foi possível realizar o cadastro: ${e.message}"
+                                    "Não foi possível realizar o cadastro: ${e.message ?: "Erro desconhecido."}"
                             } finally {
                                 carregando = false
                             }
@@ -994,7 +1044,7 @@ fun TelaCadastro(
             enabled = !carregando
         ) {
             Text(
-                if (carregando) "Enviando..." else "Criar conta"
+                if (carregando) "Cadastrando..." else "Criar conta"
             )
         }
 
@@ -1003,7 +1053,7 @@ fun TelaCadastro(
         if (mensagemCadastro.isNotBlank()) {
             Text(
                 text = mensagemCadastro,
-                color = if (mensagemCadastro.startsWith("Cadastro realizado")) {
+                color = if (cadastroConcluido) {
                     Color(0xFF89EEBA)
                 } else {
                     Color.White
@@ -1012,12 +1062,11 @@ fun TelaCadastro(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+
         Spacer(modifier = Modifier.height(20.dp))
 
         TextButton(
-            onClick = {
-                onCadastroSucesso()
-            }
+            onClick = onCadastroSucesso
         ) {
             Text(
                 text = "Voltar à tela de login",
@@ -1026,6 +1075,7 @@ fun TelaCadastro(
         }
     }
 }
+
 
 
 // TELA PARA CADASTRAR NOVA SENHA
